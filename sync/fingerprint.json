@@ -1,6 +1,6 @@
 {
-"commit": "4716d91bed6c2410c74737aee3c03cce65830366",
-"commit_short": "4716d91bed",
+"commit": "2e130ee6f9ff4d60bba9d55f78d7b7acfe57f467",
+"commit_short": "2e130ee6f9",
 "count": 774,
 "entries": {
 "1.1": "a2eb50117671",
@@ -778,7 +778,7 @@
 "9.8": "0e115d67cec3",
 "9.9": "30285622f8d2"
 },
-"generated_at": "2026-11-27T13:38:02+0000",
+"generated_at": "2026-11-28T12:48:35+0000",
 "note": "只存哈希，不含正文。条目哈希 = sha1(标题 + 六个字段 + 五个标签)[:12]",
 "section_titles": {
 "1": "7ee547847f27",
