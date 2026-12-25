@@ -11,7 +11,15 @@ const book = loadBook();
 const N = book.entries.length, SEC = book.sections.length;
 test(`数据完整：${N} 条 / ${SEC} 节`, () => {
   assert.ok(N > 600, `条数看起来不对：${N}`);          /* 条数随上游变，不写死；这里只防"数据没读全" */
-  assert.equal(SEC, 34);
+  assert.equal(SEC, book.stats.sections);
+  assert.equal(N, book.stats.entries);
+  const sectionIds = new Set(book.sections.map((s) => s.n));
+  assert.equal(sectionIds.size, SEC, "节号不可重复");
+  assert.equal(new Set(book.entries.map((e) => `${e.s}.${e.n}`)).size, N, "条目编号不可重复");
+  for (const s of book.sections) {
+    assert.equal(book.entries.filter((e) => e.s === s.n).length, s.count, `第 ${s.n} 节条数不一致`);
+  }
+  assert.ok(book.entries.every((e) => sectionIds.has(e.s)), "条目所属节必须存在");
   // 每条的六个字段里至少要有 成本/收益/证据等级/来源
   for (const e of book.entries) {
     for (const k of ["成本", "收益", "证据等级", "来源"]) {
@@ -23,21 +31,24 @@ test(`数据完整：${N} 条 / ${SEC} 节`, () => {
 test("证据等级已归一化，原文写在 lvNote", () => {
   const bad = book.entries.filter((e) => !["A", "B", "C"].includes(e.lv));
   assert.equal(bad.length, 0, `有 ${bad.length} 条的等级不是 A/B/C`);
-  const withNote = book.entries.filter((e) => e.lvNote !== e.lv);
-  assert.equal(withNote.length, 5, "带附注的等级应为 5 条（A（争议）3 + B（…低）1 + C（争议）1）");
-  for (const e of withNote) assert.ok(e.lvNote.startsWith(e.lv));
+  for (const e of book.entries) {
+    assert.equal(e.lvNote, e.f.证据等级.trim());
+    assert.ok(e.lvNote.startsWith(e.lv));
+  }
 });
 
 test("成本权重按上游算法：「少」在时间上是 0、在钱上是 1", () => {
-  const zero = book.entries.filter((e) => e.cost === 0);
-  assert.equal(zero.length, 239, "三项成本全零应为 239 条");
-  for (const e of zero) {
-    assert.equal(e.g.钱, "0");
-    assert.equal(e.g.时间, "少");
-    assert.equal(e.g.毅力, "否");
+  // 逐条用原始标签验证，不依赖上游某一版的统计数。
+  const money = { "0": 0, "少": 1, "多": 2 };
+  const time = { "少": 0, "中": 1, "多": 2 };
+  const will = { "否": 0, "些": 1, "是": 2 };
+  for (const e of book.entries) {
+    const cost = (money[e.g.钱] ?? 1) + (time[e.g.时间] ?? 0) + (will[e.g.毅力] ?? 1);
+    assert.equal(e.cost, cost, `第 ${e.s} 节第 ${e.n} 条成本不一致`);
+    const ratio = e.g.收益 === "大" && cost === 0 ? "极高"
+      : (e.g.收益 === "大" && cost <= 2) || ((e.g.收益 ?? "中") === "中" && cost === 0) ? "高" : "一般";
+    assert.equal(e.ratio, ratio, `第 ${e.s} 节第 ${e.n} 条性价比不一致`);
   }
-  const top = book.entries.filter((e) => e.ratio === "极高");
-  assert.equal(top.length, 114, "性价比「极高」= 三项成本全零 + 收益大，应为 114 条");
 });
 
 test("search：关键词能命中，返回带出处", () => {
@@ -50,8 +61,10 @@ test("search：关键词能命中，返回带出处", () => {
 });
 
 test("search：筛选条件能算出书里说的「极高」清单", () => {
-  const { matched } = search(book, { money: ["0"], time: ["少"], will: ["否"], benefit: ["大"], limit: 25 });
-  assert.equal(matched, 114);
+  const expected = book.entries.filter((e) => e.g.钱 === "0" && e.g.时间 === "少" && e.g.毅力 === "否" && e.g.收益 === "大");
+  const { matched, hits } = search(book, { money: ["0"], time: ["少"], will: ["否"], benefit: ["大"], limit: 25 });
+  assert.equal(matched, expected.length);
+  assert.deepEqual(hits, expected.slice(0, 25));
 });
 
 test("search：查不到就明确说书里没写，并给最接近的节", () => {

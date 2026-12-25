@@ -4,7 +4,8 @@ import { test } from "node:test";
 
 import { loadBook } from "../lib/data.js";
 
-const N = loadBook().entries.length;
+const book = loadBook();
+const N = book.entries.length, SEC = book.sections.length;
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -57,7 +58,9 @@ test("MCP 端到端：筛选参数走通，返回「极高」清单条数", asyn
       arguments: { money: ["0"], time: ["少"], will: ["否"], benefit: ["大"], limit: 5 },
     });
     const text = res.content.map((c) => c.text ?? "").join("\n");
-    assert.match(text, /命中 114 条/);
+    const expected = book.entries.filter((e) => e.g.钱 === "0" && e.g.时间 === "少" && e.g.毅力 === "否" && e.g.收益 === "大").length;
+    assert.ok(expected > 5, "需有足够的匹配条目来验证分页统计");
+    assert.match(text, new RegExp(`命中 ${expected} 条`));
   });
 });
 
@@ -68,7 +71,7 @@ test("MCP 端到端：get_entry 与 daily、list_sections", async () => {
     const day = await client.callTool({ name: "daily", arguments: { date: "2026-10-09" } });
     assert.match(day.content[0].text, /今天这一条/);
     const secs = await client.callTool({ name: "list_sections", arguments: {} });
-    assert.match(secs.content[0].text, new RegExp(`34 节 ${N} 条`));
+    assert.match(secs.content[0].text, new RegExp(`${SEC} 节 ${N} 条`));
   });
 });
 

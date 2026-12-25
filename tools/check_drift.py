@@ -74,7 +74,11 @@ def main():
     sections, entries = book["sections"], book["entries"]
     info.append("节 %d · 条目 %d" % (len(sections), len(entries)))
 
-    # 1. 条号必须从 1 连续
+    # 1. 节号必须唯一，条号必须从 1 连续。重复节号会让指纹/站点链接互相覆盖。
+    section_ids = [str(s["num"]) for s in sections]
+    duplicate_sections = [n for n, count in Counter(section_ids).items() if count > 1]
+    if duplicate_sections:
+        errors.append("节号有重复：%s" % "、".join(duplicate_sections))
     for s in sections:
         nums = [e["num"] for e in s["entries"]]
         if nums != list(range(1, len(nums) + 1)):
@@ -130,8 +134,26 @@ def main():
         elif old_n and new_n > old_n:
             warnings.append("条目数增加：%d → %d（新增 %d 条，会一起进站点与 MCP）"
                             % (old_n, new_n, new_n - old_n))
-        if old_s and old_s != new_s:
+        # 数量相同甚至增加也可能掩盖旧节/旧条丢失，必须比对稳定编号。
+        old_sections = set(old.get("section_titles", {}))
+        old_entries = set(old.get("entries", {}))
+        missing_sections = old_sections - set(section_ids)
+        missing_entries = old_entries - {"%d.%d" % (e["sec"], e["num"]) for e in entries}
+        if missing_sections:
+            errors.append("旧节缺失：%s（上游删除/改号，还是我们漏解析了？）"
+                          % "、".join(sorted(missing_sections, key=int)))
+        if missing_entries:
+            errors.append("旧条目缺失：%d 条，例如 %s（总数增加也不能掩盖丢失）"
+                          % (len(missing_entries), "、".join(sorted(missing_entries)[:8])))
+        if old_s and new_s < old_s:
             errors.append("节数变化：%d → %d（少一节通常意味着文件名或格式变了）" % (old_s, new_s))
+        elif old_s and new_s > old_s:
+            # 仅允许能确认旧编号全部保留的新增节，随后仍须过独立保真校验。
+            if len(old_sections) != old_s or len(old_entries) != old_n:
+                errors.append("节数增加但旧指纹编号不完整，无法确认旧内容是否保留")
+            elif not missing_sections and not missing_entries and not duplicate_sections:
+                warnings.append("节数增加：%d → %d（新增 %s，旧节及旧条目编号均保留）"
+                                % (old_s, new_s, "、".join(sorted(set(section_ids) - old_sections, key=int))))
         if old.get("commit") and old["commit"] != _commit(a.root):
             info.append("上游提交推进：%s → %s" % (old["commit"][:10], _commit(a.root)[:10]))
 

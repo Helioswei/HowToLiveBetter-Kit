@@ -138,12 +138,12 @@ npm run sync          # 同步上游正文 → 生成数据 → 编译 → 跑�
 
 ```bash
 python3 tools/check_verbatim.py     # 逐字段比对上游原文，0 失配
-python3 tools/test_detection.py     # 六种破坏方式，检测器必须全部抓到
+python3 tools/test_detection.py     # 变更与破坏场景，检测器必须全部抓到
 ```
 
 第二条是重点：**一个永远通过的检测器等于没有检测器**，
 所以这个仓库里连"检测器是否有效"都有自测（改字段名、用没见过的标签取值、
-新增字段、加条目、改写正文、删掉一整节 —— 六种都得被抓到）。
+新增字段、加条目、改写正文、删掉一整节，以及新增节、替换节和编号冲突，均须按预期处理）。
 
 ---
 
@@ -188,7 +188,8 @@ python3 tools/test_detection.py     # 六种破坏方式，检测器必须全部
 
 四道检查：字段名 / 新增字段 / 新标签取值 / 断号 / 条数增减（`check_drift.py`）、
 逐字段保真（`check_verbatim.py`）、内容变动（`fingerprint.py`）、
-检测器自测（`test_detection.py`）。
+检测器自测（`test_detection.py`）。合法新增节只提醒；旧节或旧条目编号缺失、重复节号仍阻断同步，
+即使总数不变或增加。所有变化仍需通过独立的逐字段保真校验。
 
 ---
 
